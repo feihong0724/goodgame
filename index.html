@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星光收集者</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f8fbff;
+      --muted: #aeb8c8;
+      --panel: rgba(11, 18, 31, 0.78);
+      --line: rgba(255, 255, 255, 0.14);
+      --gold: #ffd166;
+      --cyan: #6ee7ff;
+      --danger: #ff5c7a;
+      --grass: #73d13d;
+      --violet: #b18cff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background: #07111f;
+      color: var(--ink);
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(110, 231, 255, 0.18), transparent 28%),
+        radial-gradient(circle at 78% 8%, rgba(255, 209, 102, 0.16), transparent 26%),
+        linear-gradient(180deg, #07111f 0%, #10182a 56%, #142033 100%);
+    }
+
+    .game-shell {
+      width: min(100%, 980px);
+      height: min(100%, 720px);
+      min-height: 520px;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #08111e;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: none;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 14px 14px auto 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .hud-left {
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat,
+    .mission,
+    .control-button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      color: var(--ink);
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .stat,
+    .control-button {
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .stat {
+      padding: 0 12px;
+      min-width: 78px;
+      justify-content: center;
+    }
+
+    .mission {
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      color: #e9f7ff;
+      font-size: 14px;
+      line-height: 1.35;
+      max-width: min(620px, calc(100vw - 88px));
+    }
+
+    .control-button {
+      pointer-events: auto;
+      width: 42px;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .control-button:hover,
+    .control-button:focus-visible {
+      border-color: rgba(110, 231, 255, 0.72);
+      outline: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(4, 8, 15, 0.55);
+      z-index: 3;
+    }
+
+    .dialog {
+      width: min(100%, 460px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(9, 15, 27, 0.9);
+      backdrop-filter: blur(18px);
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(30px, 5vw, 54px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    .primary {
+      width: 100%;
+      height: 46px;
+      border: 0;
+      border-radius: 8px;
+      color: #06101e;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .primary:hover,
+    .primary:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 620px) {
+      body {
+        padding: 0;
+      }
+
+      .game-shell {
+        width: 100%;
+        height: 100%;
+        min-height: 100%;
+        border: 0;
+        border-radius: 0;
+      }
+
+      .hud {
+        inset: 10px 10px auto 10px;
+      }
+
+      .stat {
+        min-width: 64px;
+        height: 34px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+
+      .mission {
+        max-width: calc(100vw - 64px);
+        min-height: 36px;
+        padding: 7px 9px;
+        font-size: 12px;
+      }
+
+      .control-button {
+        width: 38px;
+        height: 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="星光收集者小游戏">
+    <canvas id="game" aria-label="游戏画面"></canvas>
+
+    <section class="hud" aria-label="游戏数据">
+      <div class="hud-left">
+        <div class="stat-row">
+          <div class="stat">分数 <span id="score">0</span></div>
+          <div class="stat">最高 <span id="highScore">0</span></div>
+          <div class="stat">等级 <span id="level">1</span></div>
+          <div class="stat">生命 <span id="lives">3</span></div>
+          <div class="stat">连击 <span id="combo">0</span></div>
+          <div class="stat">倍率 <span id="multiplier">x1</span></div>
+          <div class="stat">护盾 <span id="shield">0</span></div>
+        </div>
+        <div class="mission" id="mission">任务：连续接住 8 颗星</div>
+      </div>
+      <button class="control-button" id="pauseButton" type="button" title="暂停或继续" aria-label="暂停或继续">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </section>
+
+    <section class="overlay" id="overlay">
+      <div class="dialog">
+        <h1 id="title">星光收集者</h1>
+        <p id="message">接住星星提升连击和等级。蓝星带来双倍分，绿盾可以挡下一次陨石。</p>
+        <button class="primary" id="startButton" type="button">开始游戏</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.querySelector("#score");
+    const highScoreEl = document.querySelector("#highScore");
+    const levelEl = document.querySelector("#level");
+    const livesEl = document.querySelector("#lives");
+    const comboEl = document.querySelector("#combo");
+    const multiplierEl = document.querySelector("#multiplier");
+    const shieldEl = document.querySelector("#shield");
+    const missionEl = document.querySelector("#mission");
+    const overlay = document.querySelector("#overlay");
+    const titleEl = document.querySelector("#title");
+    const messageEl = document.querySelector("#message");
+    const startButton = document.querySelector("#startButton");
+    const pauseButton = document.querySelector("#pauseButton");
+
+    const missions = [
+      { kind: "combo", target: 8, text: "连续接住 8 颗星", reward: 80 },
+      { kind: "combo", target: 14, text: "连续接住 14 颗星", reward: 150 },
+      { kind: "score", target: 260, text: "本局拿到 260 分", reward: 90 },
+      { kind: "power", target: 2, text: "接住 2 颗蓝星", reward: 120 },
+      { kind: "shield", target: 1, text: "获得 1 个护盾", reward: 70 }
+    ];
+
+    const state = {
+      width: 0,
+      height: 0,
+      dpr: 1,
+      running: false,
+      paused: false,
+      over: false,
+      score: 0,
+      highScore: Number(localStorage.getItem("starCollectorHighScore") || 0),
+      lives: 3,
+      combo: 0,
+      bestCombo: 0,
+      level: 1,
+      multiplier: 1,
+      shield: 0,
+      powerTimer: 0,
+      levelTime: 0,
+      lastTime: 0,
+      spawnTimer: 0,
+      shake: 0,
+      flashText: "",
+      flashTimer: 0,
+      mission: null,
+      missionProgress: 0,
+      missionDone: false,
+      keys: new Set(),
+      items: [],
+      sparks: [],
+      stars: [],
+      player: {
+        x: 0,
+        y: 0,
+        width: 64,
+        height: 48,
+        speed: 560,
+        targetX: null
+      }
+    };
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.width = rect.width;
+      state.height = rect.height;
+      canvas.width = Math.floor(rect.width * state.dpr);
+      canvas.height = Math.floor(rect.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      state.player.y = state.height - 82;
+      state.player.x = clamp(state.player.x || state.width / 2, 36, state.width - 36);
+      if (!state.stars.length) seedBackground();
+    }
+
+    function seedBackground() {
+      state.stars = Array.from({ length: 90 }, () => ({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        r: Math.random() * 1.7 + 0.4,
+        speed: Math.random() * 28 + 18,
+        alpha: Math.random() * 0.5 + 0.3
+      }));
+    }
+
+    function resetGame() {
+      state.running = true;
+      state.paused = false;
+      state.over = false;
+      state.score = 0;
+      state.lives = 3;
+      state.combo = 0;
+      state.bestCombo = 0;
+      state.level = 1;
+      state.multiplier = 1;
+      state.shield = 0;
+      state.powerTimer = 0;
+      state.levelTime = 0;
+      state.spawnTimer = 0;
+      state.shake = 0;
+      state.flashText = "";
+      state.flashTimer = 0;
+      state.items = [];
+      state.sparks = [];
+      state.player.x = state.width / 2;
+      state.player.targetX = null;
+      pickMission();
+      overlay.classList.add("hidden");
+      updateHud();
+    }
+
+    function pickMission() {
+      state.mission = missions[Math.floor(Math.random() * missions.length)];
+      state.missionProgress = 0;
+      state.missionDone = false;
+    }
+
+    function updateHud() {
+      scoreEl.textContent = state.score;
+      highScoreEl.textContent = Math.max(state.highScore, state.score);
+      levelEl.textContent = state.level;
+      livesEl.textContent = state.lives;
+      comboEl.textContent = state.combo;
+      multiplierEl.textContent = `x${state.multiplier}`;
+      shieldEl.textContent = state.shield;
+
+      const power = state.powerTimer > 0 ? ` | 双倍 ${Math.ceil(state.powerTimer)}秒` : "";
+      const done = state.missionDone ? "已完成" : `${state.missionProgress}/${state.mission.target}`;
+      missionEl.textContent = `任务：${state.mission.text} (${done}) +${state.mission.reward}${power}`;
+    }
+
+    function showOverlay(title, message, buttonText) {
+      titleEl.textContent = title;
+      messageEl.textContent = message;
+      startButton.textContent = buttonText;
+      overlay.classList.remove("hidden");
+    }
+
+    function togglePause() {
+      if (!state.running || state.over) return;
+      state.paused = !state.paused;
+      if (state.paused) {
+        showOverlay("已暂停", "休息一下也不错，准备好就继续冲。", "继续游戏");
+      } else {
+        overlay.classList.add("hidden");
+        state.lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+    }
+
+    function spawnItem() {
+      const difficulty = getDifficulty();
+      const roll = Math.random();
+      let type = "star";
+      if (roll < 0.27 + difficulty * 0.055) type = "meteor";
+      else if (roll > 0.94) type = "shield";
+      else if (roll > 0.86) type = "power";
+
+      const sizeMap = {
+        meteor: random(28, 46),
+        power: random(24, 34),
+        shield: random(24, 34),
+        star: random(22, 34)
+      };
+      const size = sizeMap[type];
+
+      state.items.push({
+        type,
+        x: random(size, state.width - size),
+        y: -size,
+        vx: random(-48, 48) * difficulty,
+        vy: random(155, 255) * difficulty,
+        r: size,
+        spin: random(-3, 3),
+        angle: random(0, Math.PI * 2)
+      });
+    }
+
+    function update(dt) {
+      state.levelTime += dt * 1000;
+      state.spawnTimer -= dt;
+      state.shake = Math.max(0, state.shake - dt * 26);
+      state.flashTimer = Math.max(0, state.flashTimer - dt);
+      state.powerTimer = Math.max(0, state.powerTimer - dt);
+      updateLevel();
+      updateMultiplier();
+
+      const spawnRate = Math.max(0.28, 0.78 - state.levelTime / 82000 - state.level * 0.018);
+      if (state.spawnTimer <= 0) {
+        spawnItem();
+        state.spawnTimer = spawnRate;
+      }
+
+      updateBackground(dt);
+      updatePlayer(dt);
+      updateItems(dt);
+      updateSparks(dt);
+      updateHud();
+    }
+
+    function updateLevel() {
+      const nextLevel = Math.floor(state.score / 150) + 1;
+      if (nextLevel > state.level) {
+        state.level = nextLevel;
+        state.score += 30;
+        state.flashText = `等级 ${state.level}`;
+        state.flashTimer = 1.2;
+        burst(state.width / 2, state.height * 0.34, 32, "cyan");
+      }
+    }
+
+    function updateMultiplier() {
+      const comboBonus = Math.min(4, Math.floor(state.combo / 5));
+      const powerBonus = state.powerTimer > 0 ? 1 : 0;
+      state.multiplier = 1 + comboBonus + powerBonus;
+    }
+
+    function updateBackground(dt) {
+      for (const star of state.stars) {
+        star.y += star.speed * dt * (1 + state.level * 0.04);
+        if (star.y > state.height + 4) {
+          star.x = Math.random() * state.width;
+          star.y = -4;
+        }
+      }
+    }
+
+    function updatePlayer(dt) {
+      let direction = 0;
+      if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) direction -= 1;
+      if (state.keys.has("ArrowRight") || state.keys.has("KeyD")) direction += 1;
+
+      if (state.player.targetX !== null) {
+        const distance = state.player.targetX - state.player.x;
+        state.player.x += distance * Math.min(1, dt * 12);
+      }
+
+      state.player.x += direction * state.player.speed * dt;
+      state.player.x = clamp(state.player.x, 34, state.width - 34);
+    }
+
+    function updateItems(dt) {
+      const player = state.player;
+      for (let i = state.items.length - 1; i >= 0; i--) {
+        const item = state.items[i];
+        item.x += item.vx * dt;
+        item.y += item.vy * dt;
+        item.angle += item.spin * dt;
+
+        if (item.x < item.r || item.x > state.width - item.r) {
+          item.vx *= -1;
+        }
+
+        const dx = item.x - player.x;
+        const dy = item.y - player.y;
+        const hit = Math.hypot(dx, dy) < item.r * 0.72 + 28;
+
+        if (hit) {
+          collectItem(item);
+          state.items.splice(i, 1);
+          continue;
+        }
+
+        if (item.y > state.height + item.r) {
+          if (item.type === "star" || item.type === "power") {
+            state.combo = 0;
+            updateMultiplier();
+          }
+          state.items.splice(i, 1);
+        }
+      }
+    }
+
+    function collectItem(item) {
+      if (item.type === "meteor") {
+        hitMeteor(item);
+        return;
+      }
+
+      if (item.type === "power") {
+        state.powerTimer = 8;
+        state.combo += 1;
+        state.score += 25 * state.multiplier;
+        updateMission("power", 1);
+        burst(item.x, item.y, 18, "cyan");
+        flash("双倍分");
+      } else if (item.type === "shield") {
+        state.shield = Math.min(3, state.shield + 1);
+        state.score += 15 * state.multiplier;
+        updateMission("shield", 1);
+        burst(item.x, item.y, 18, "green");
+        flash("护盾 +1");
+      } else {
+        state.combo += 1;
+        const base = 10 + Math.min(90, state.combo * 2);
+        state.score += base * state.multiplier;
+        updateMission("combo", state.combo);
+        burst(item.x, item.y, 12, "gold");
+      }
+
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+      updateMission("score", state.score);
+      updateMultiplier();
+    }
+
+    function hitMeteor(item) {
+      state.combo = 0;
+      updateMultiplier();
+      if (state.shield > 0) {
+        state.shield -= 1;
+        state.shake = 7;
+        burst(item.x, item.y, 22, "green");
+        flash("护盾抵挡");
+        return;
+      }
+
+      state.lives -= 1;
+      state.shake = 10;
+      burst(item.x, item.y, 16, "danger");
+      flash("小心陨石");
+      if (state.lives <= 0) endGame();
+    }
+
+    function updateMission(kind, value) {
+      if (state.missionDone || state.mission.kind !== kind) return;
+      if (kind === "combo" || kind === "score") {
+        state.missionProgress = Math.max(state.missionProgress, Math.min(value, state.mission.target));
+      } else {
+        state.missionProgress = Math.min(state.mission.target, state.missionProgress + value);
+      }
+
+      if (state.missionProgress >= state.mission.target) {
+        state.missionDone = true;
+        state.score += state.mission.reward;
+        flash(`任务完成 +${state.mission.reward}`);
+        burst(state.width / 2, state.height * 0.28, 34, "violet");
+      }
+    }
+
+    function updateSparks(dt) {
+      for (let i = state.sparks.length - 1; i >= 0; i--) {
+        const spark = state.sparks[i];
+        spark.x += spark.vx * dt;
+        spark.y += spark.vy * dt;
+        spark.life -= dt;
+        if (spark.life <= 0) state.sparks.splice(i, 1);
+      }
+    }
+
+    function endGame() {
+      state.over = true;
+      state.running = false;
+      state.highScore = Math.max(state.highScore, state.score);
+      localStorage.setItem("starCollectorHighScore", String(state.highScore));
+      showOverlay(
+        "游戏结束",
+        `本局 ${state.score} 分，最高 ${state.highScore} 分，等级 ${state.level}，最佳连击 ${state.bestCombo}。`,
+        "重新开始"
+      );
+      updateHud();
+    }
+
+    function flash(text) {
+      state.flashText = text;
+      state.flashTimer = 1.1;
+    }
+
+    function burst(x, y, count, tone) {
+      const colorMap = {
+        gold: "#ffd166",
+        danger: "#ff5c7a",
+        cyan: "#6ee7ff",
+        green: "#73d13d",
+        violet: "#b18cff"
+      };
+      const color = colorMap[tone] || colorMap.gold;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = random(80, 280);
+        state.sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: random(0.3, 0.75),
+          color
+        });
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, state.width, state.height);
+      ctx.save();
+      if (state.shake) {
+        ctx.translate(random(-state.shake, state.shake), random(-state.shake, state.shake));
+      }
+      drawBackground();
+      drawItems();
+      drawPlayer();
+      drawSparks();
+      ctx.restore();
+      drawFlashText();
+    }
+
+    function drawBackground() {
+      const sky = ctx.createLinearGradient(0, 0, 0, state.height);
+      sky.addColorStop(0, "#081427");
+      sky.addColorStop(0.68, "#111d31");
+      sky.addColorStop(1, "#173047");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, state.width, state.height);
+
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      for (const star of state.stars) {
+        ctx.globalAlpha = star.alpha;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = "rgba(115, 209, 61, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(state.width * 0.5, state.height + 78, state.width * 0.58, 120, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPlayer() {
+      const p = state.player;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      if (state.shield > 0) {
+        ctx.strokeStyle = "rgba(115, 209, 61, 0.72)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 2, 43 + Math.sin(performance.now() / 130) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = state.powerTimer > 0 ? "#b18cff" : "#6ee7ff";
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.lineTo(30, 22);
+      ctx.quadraticCurveTo(0, 38, -30, 22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#f8fbff";
+      ctx.beginPath();
+      ctx.ellipse(0, -3, 13, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.moveTo(-10, 22);
+      ctx.lineTo(0, 42 + Math.sin(performance.now() / 90) * 4);
+      ctx.lineTo(10, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawItems() {
+      for (const item of state.items) {
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate(item.angle);
+        if (item.type === "star") drawStarShape(item.r, "#ffd166");
+        if (item.type === "power") drawStarShape(item.r, "#6ee7ff");
+        if (item.type === "shield") drawShieldShape(item.r);
+        if (item.type === "meteor") drawMeteorShape(item.r);
+        ctx.restore();
+      }
+    }
+
+    function drawStarShape(radius, color) {
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? radius : radius * 0.42;
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawShieldShape(radius) {
+      ctx.fillStyle = "#73d13d";
+      ctx.shadowColor = "rgba(115, 209, 61, 0.65)";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -radius);
+      ctx.quadraticCurveTo(radius * 0.86, -radius * 0.55, radius * 0.72, radius * 0.22);
+      ctx.quadraticCurveTo(radius * 0.36, radius * 0.82, 0, radius);
+      ctx.quadraticCurveTo(-radius * 0.36, radius * 0.82, -radius * 0.72, radius * 0.22);
+      ctx.quadraticCurveTo(-radius * 0.86, -radius * 0.55, 0, -radius);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawMeteorShape(radius) {
+      ctx.fillStyle = "#ff5c7a";
+      ctx.shadowColor = "rgba(255, 92, 122, 0.5)";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const wobble = i % 2 ? 0.75 : 1;
+        const a = i * Math.PI * 2 / 9;
+        ctx.lineTo(Math.cos(a) * radius * wobble, Math.sin(a) * radius * wobble);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.beginPath();
+      ctx.arc(-radius * 0.24, -radius * 0.15, radius * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawSparks() {
+      for (const spark of state.sparks) {
+        ctx.globalAlpha = Math.max(0, spark.life * 1.7);
+        ctx.fillStyle = spark.color;
+        ctx.beginPath();
+        ctx.arc(spark.x, spark.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawFlashText() {
+      if (!state.flashTimer || !state.flashText) return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.flashTimer);
+      ctx.fillStyle = "#f8fbff";
+      ctx.font = "800 30px Microsoft YaHei, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.6)";
+      ctx.shadowBlur = 12;
+      ctx.fillText(state.flashText, state.width / 2, state.height * 0.28);
+      ctx.restore();
+    }
+
+    function loop(time) {
+      if (!state.running || state.paused) return;
+      const dt = Math.min(0.033, (time - state.lastTime) / 1000 || 0);
+      state.lastTime = time;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function start() {
+      if (state.paused && state.running) {
+        togglePause();
+        return;
+      }
+      resetGame();
+      state.lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function pointerMove(event) {
+      const rect = canvas.getBoundingClientRect();
+      const point = event.touches ? event.touches[0] : event;
+      state.player.targetX = point.clientX - rect.left;
+    }
+
+    function getDifficulty() {
+      return Math.min(2.1, 1 + state.levelTime / 50000 + state.level * 0.045);
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function random(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(event.code)) {
+        state.keys.add(event.code);
+        event.preventDefault();
+      }
+      if (event.code === "Space") {
+        togglePause();
+        event.preventDefault();
+      }
+    });
+    window.addEventListener("keyup", (event) => state.keys.delete(event.code));
+    canvas.addEventListener("mousemove", pointerMove);
+    canvas.addEventListener("touchstart", pointerMove, { passive: true });
+    canvas.addEventListener("touchmove", pointerMove, { passive: true });
+    startButton.addEventListener("click", start);
+    pauseButton.addEventListener("click", togglePause);
+
+    resize();
+    pickMission();
+    updateHud();
+    draw();
+  </script>
+</body>
+</html>
